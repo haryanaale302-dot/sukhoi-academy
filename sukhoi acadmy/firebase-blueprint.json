@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user information and roles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User's full name" },
+        "email": { "type": "string", "format": "email", "description": "User's email address" },
+        "role": { "type": "string", "enum": ["admin", "student", "parent", "guest"], "description": "User's role in the system" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Information about coaching courses offered.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Course ID" },
+        "title": { "type": "string", "description": "Course title (e.g., RIMC Preparation)" },
+        "description": { "type": "string", "description": "Detailed description of the course" },
+        "duration": { "type": "string", "description": "Course duration" },
+        "eligibility": { "type": "string", "description": "Eligibility criteria" },
+        "imageUrl": { "type": "string", "format": "uri", "description": "Course image URL" }
+      },
+      "required": ["title", "description"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Enquiries submitted by prospective students or parents.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Enquiry ID" },
+        "name": { "type": "string", "description": "Name of the person enquiring" },
+        "email": { "type": "string", "format": "email", "description": "Email address" },
+        "phone": { "type": "string", "description": "Phone number" },
+        "courseOfInterest": { "type": "string", "description": "Course they are interested in" },
+        "message": { "type": "string", "description": "Enquiry message" },
+        "status": { "type": "string", "enum": ["new", "contacted", "closed"], "description": "Current status of the enquiry" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Submission timestamp" }
+      },
+      "required": ["name", "email", "phone", "message"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "News and updates from the academy.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Announcement ID" },
+        "title": { "type": "string", "description": "Announcement title" },
+        "content": { "type": "string", "description": "Announcement content" },
+        "date": { "type": "string", "format": "date-time", "description": "Date of announcement" },
+        "important": { "type": "boolean", "description": "Whether it's a high-priority announcement" }
+      },
+      "required": ["title", "content", "date"]
+    },
+    "SiteSettings": {
+      "title": "Site Settings",
+      "description": "Global configuration for the website content.",
+      "type": "object",
+      "properties": {
+        "heroTitle": { "type": "string", "description": "Main title in the hero section" },
+        "heroSubtitle": { "type": "string", "description": "Subtitle in the hero section" },
+        "heroBgUrl": { "type": "string", "format": "uri", "description": "Background image for the hero section" },
+        "contactPhone": { "type": "string", "description": "Primary contact phone" },
+        "contactEmail": { "type": "string", "description": "Primary contact email" },
+        "address": { "type": "string", "description": "Academy address" }
+      }
+    },
+    "GalleryImage": {
+      "title": "Gallery Image",
+      "description": "Images for the academy gallery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Image ID" },
+        "url": { "type": "string", "format": "uri", "description": "Image URL" },
+        "caption": { "type": "string", "description": "Optional caption for the image" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Upload timestamp" }
+      },
+      "required": ["url"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "UserProfile",
+      "description": "User profiles collection."
+    },
+    "/courses/{courseId}": {
+      "schema": "Course",
+      "description": "Courses collection."
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": "Enquiry",
+      "description": "Enquiries collection."
+    },
+    "/announcements/{announcementId}": {
+      "schema": "Announcement",
+      "description": "Announcements collection."
+    },
+    "/settings/global": {
+      "schema": "SiteSettings",
+      "description": "Global site settings document."
+    },
+    "/gallery/{imageId}": {
+      "schema": "GalleryImage",
+      "description": "Gallery images collection."
+    }
+  }
+}

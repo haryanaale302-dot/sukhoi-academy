@@ -1,0 +1,9 @@
+{
+  "name": "Sukhoi Academy Charkhi Dadri",
+  "description": "Premium defence academy coaching for RIMC, Sainik School, Military School, and NDA preparation.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

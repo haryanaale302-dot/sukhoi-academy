@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid} (Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required, immutable) - Firebase Auth UID
+    //   - displayName: string (optional) - User's full name
+    //   - email: string (required, immutable) - User's email address
+    //   - role: string (required) - User's role (admin, student, parent, guest)
+    //   - createdAt: timestamp (required, immutable) - Account creation timestamp
+    //
+    // Collection: courses
+    // Document ID: {courseId}
+    // Fields:
+    //   - id: string (required, immutable) - Course ID
+    //   - title: string (required) - Course title
+    //   - description: string (required) - Detailed description
+    //   - duration: string (optional) - Course duration
+    //   - eligibility: string (optional) - Eligibility criteria
+    //   - imageUrl: string (optional) - Course image URL
+    //
+    // Collection: enquiries
+    // Document ID: {enquiryId}
+    // Fields:
+    //   - id: string (required, immutable) - Enquiry ID
+    //   - name: string (required) - Name of the person enquiring
+    //   - email: string (required) - Email address
+    //   - phone: string (required) - Phone number
+    //   - courseOfInterest: string (optional) - Course they are interested in
+    //   - message: string (required) - Enquiry message
+    //   - status: string (required) - Current status (new, contacted, closed)
+    //   - createdAt: timestamp (required, immutable) - Submission timestamp
+    //
+    // Collection: announcements
+    // Document ID: {announcementId}
+    // Fields:
+    //   - id: string (required, immutable) - Announcement ID
+    //   - title: string (required) - Announcement title
+    //   - content: string (required) - Announcement content
+    //   - date: timestamp (required) - Date of announcement
+    //   - important: bool (optional) - Whether it's high-priority
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "aryaparbhat1@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'role', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'displayName', 'email', 'role', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.email == request.auth.token.email &&
+             data.role in ['admin', 'student', 'parent', 'guest'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidCourse(data) {
+      return hasRequiredFields(['title', 'description']) &&
+             hasOnlyAllowedFields(['id', 'title', 'description', 'duration', 'eligibility', 'imageUrl', 'buttonText', 'buttonLink', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 100 &&
+             data.description is string && data.description.size() > 0 && data.description.size() < 2000 &&
+             (!('imageUrl' in data) || isValidUrl(data.imageUrl)) &&
+             (!('buttonText' in data) || (data.buttonText is string && data.buttonText.size() < 100)) &&
+             (!('buttonLink' in data) || (data.buttonLink is string && data.buttonLink.size() < 500)) &&
+             (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidEnquiry(data) {
+      return hasRequiredFields(['name', 'email', 'phone', 'message', 'status', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'name', 'email', 'phone', 'courseOfInterest', 'message', 'status', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.phone is string && data.phone.size() > 7 && data.phone.size() < 20 &&
+             data.message is string && data.message.size() > 0 && data.message.size() < 1000 &&
+             data.status in ['new', 'contacted', 'closed'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return hasRequiredFields(['title', 'content', 'date']) &&
+             hasOnlyAllowedFields(['id', 'title', 'content', 'date', 'important']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
+             data.date is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return hasOnlyAllowedFields(['heroTitle', 'heroSubtitle', 'heroBgUrl', 'contactPhone', 'contactEmail', 'address']) &&
+             (!('heroBgUrl' in data) || isValidUrl(data.heroBgUrl));
+    }
+
+    function isValidGalleryImage(data) {
+      return hasRequiredFields(['url']) &&
+             hasOnlyAllowedFields(['id', 'url', 'caption', 'category', 'createdAt']) &&
+             isValidUrl(data.url);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Users collection
+    match /users/{userId} {
+      // Users can read their own profile. Admins can read all profiles.
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Users can create their own profile with 'guest' or 'student' role. Admins can create any profile.
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                      (isOwner(userId) && request.resource.data.role in ['student', 'parent', 'guest'] || isAdmin());
+      
+      // Users can update their own profile (but not their role). Admins can update any profile.
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                      (isOwner(userId) && request.resource.data.role == resource.data.role || isAdmin());
+      
+      allow delete: if isAdmin();
+    }
+
+    // Courses collection
+    match /courses/{courseId} {
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin() && isValidCourse(request.resource.data);
+    }
+
+    // Enquiries collection
+    match /enquiries/{enquiryId} {
+      // Admins can read all enquiries.
+      allow read: if isAdmin();
+      
+      // Anyone can submit an enquiry.
+      allow create: if isValidEnquiry(request.resource.data);
+      
+      // Only admins can update or delete enquiries.
+      allow update, delete: if isAdmin();
+    }
+
+    // Announcements collection
+    match /announcements/{announcementId} {
+      allow read: if true; // Publicly readable
+      allow write: if isAdmin();
+    }
+
+    // Settings collection
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidSettings(request.resource.data);
+    }
+
+    // Gallery collection
+    match /gallery/{imageId} {
+      allow read: if true;
+      allow write: if isAdmin() && isValidGalleryImage(request.resource.data);
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
